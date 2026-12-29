@@ -1,4 +1,48 @@
-# 🛡️ Kaizo DevSec Framework (K-SEF)
+<!-- dotart-readme -->
+<div align="center">
+
+```
+⣿⡇⠀⣼⡟⠀⠀⢠⣿⣷⠀⠀⠀⠿⢿⣿⠿⠇⠀⠸⠿⠿⣿⡿⠀⢀⣶⠟⠻⣷⡄⠀⠀⠀⠀⠀⠀⠀⢸⣿⠿⠿⣦⡀⠀⣿⡿⠿⠿⠗⠀⢿⡇⠀⠀⣿⠇⢀⣶⠟⠻⣷⡄⠀⣾⡿⠿⠿⠿⠀⢠⣾⠟⠻⣷⡄
+⣿⣇⣼⡟⠀⠀⠀⣼⡇⢿⡆⠀⠀⠀⢸⣿⠀⠀⠀⠀⠀⣴⡿⠁⠀⢸⣿⠀⠀⣿⡇⠀⠀⠀⠀⠀⠀⠀⢸⣿⠀⠀⣿⡇⠀⣿⣇⣀⣀⡀⠀⠸⣿⠀⢸⡿⠀⠘⢿⣦⣄⣀⠀⠀⣿⣧⣀⣀⡀⠀⢸⣿⠀⠀⠈⠁
+⣿⡏⠹⣷⡀⠀⢠⣿⣤⣼⣷⠀⠀⠀⢸⣿⠀⠀⠀⠀⣼⡟⠀⠀⠀⢸⣿⠀⠀⣿⡇⠀⠀⠀⠀⠀⠀⠀⢸⣿⠀⠀⣿⡇⠀⣿⡏⠉⠉⠁⠀⠀⢿⡆⣿⠇⠀⢀⡀⠉⠙⢻⡇⠀⣿⡏⠉⠉⠁⠀⢸⣿⠀⠀⢀⡀
+⣿⡇⠀⢹⣷⠀⣼⡏⠀⠀⣿⡆⠀⣶⣾⣿⣶⡆⠀⢼⣿⣶⣶⣶⠀⠈⠿⣦⣴⡿⠃⠀⠀⠀⠀⠀⠀⠀⢸⣿⣶⣶⠟⠁⠀⣿⣷⣶⣶⡆⠀⠀⠸⣿⡿⠀⠀⠘⢿⣦⣴⡿⠃⠀⢿⣷⣶⣶⣶⠀⠘⢿⣦⣴⡿⠃
+```
+
+**Kaizo DevSec Framework (K-SEF) - Enterprise Developer Security CLI & Automated Guardrails**
+
+`Node.js` · `Shell`
+
+```
+● ○ ○ ● ○ ○ ● ○ ○ ● ○ ○ ● ○ ○ ● ○ ○ ● ○ ○ ● ○ ○ ● ○ ○ ● ○ ○ ●
+```
+
+</div>
+
+## ● At a glance
+
+| | |
+|---|---|
+| **Repo** | [kizo-88/Kaizo-DevSec-Framework-K-SEF-](https://github.com/kizo-88/Kaizo-DevSec-Framework-K-SEF-) |
+| **Stack** | Node.js, Shell |
+
+## ● Quick start
+
+```bash
+npm install
+npm start
+```
+
+## ● What is where
+
+| Path | Purpose |
+|---|---|
+| `.github/` | CI workflows |
+| `assets/` | images and other assets |
+| `package.json` | dependencies and scripts |
+
+---
+
+## ○ Full documentation
 ### Comprehensive Developer Security Architecture, SDLC Flow & Vulnerability Remediation Matrix
 
 > **Author**: Kaizo (Software Developer)  
