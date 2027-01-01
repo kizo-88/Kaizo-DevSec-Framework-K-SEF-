@@ -4,8 +4,8 @@
   "description": "Kaizo DevSec Framework (K-SEF) - Enterprise Developer Security CLI & Automated Guardrails",
   "main": "bin/k-sef.js",
   "bin": {
-    "k-sef": "./bin/k-sef.js",
-    "kaizo-devsec": "./bin/k-sef.js"
+    "k-sef": "bin/k-sef.js",
+    "kaizo-devsec": "bin/k-sef.js"
   },
   "scripts": {
     "start": "node bin/k-sef.js",
