@@ -69,6 +69,12 @@ npx kaizo-devsec init
 # 🔍 2. Audit current project for missing headers, leaked .env, & vulnerabilities
 npx kaizo-devsec audit
 
+# 🤖 2b. Use the audit as a CI gate (exit code 1 when the score is below 80)
+npx kaizo-devsec audit --fail-under 80
+
+# 🧾 2c. Machine-readable result
+npx kaizo-devsec audit --json
+
 # 🔐 3. Generate Subresource Integrity (SRI) hashes for CDN scripts
 npx kaizo-devsec sri https://cdnjs.cloudflare.com/ajax/libs/axios/1.6.8/axios.min.js
 
