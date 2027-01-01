@@ -29,3 +29,16 @@ jobs:
           node-version: 20
       - name: Run K-SEF Audit
         run: node bin/k-sef.js audit
+
+  tests:
+    name: Unit tests (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test

@@ -1,6 +1,6 @@
 {
   "name": "kaizo-devsec",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Kaizo DevSec Framework (K-SEF) - Enterprise Developer Security CLI & Automated Guardrails",
   "main": "bin/k-sef.js",
   "bin": {
@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node bin/k-sef.js",
     "audit": "node bin/k-sef.js audit",
-    "test": "node bin/k-sef.js --help"
+    "test": "node --test test/"
   },
   "repository": {
     "type": "git",
@@ -37,5 +37,10 @@
   "homepage": "https://github.com/kizo-88/Kaizo-DevSec-Framework-K-SEF-#readme",
   "engines": {
     "node": ">=18.0.0"
-  }
+  },
+  "files": [
+    "bin/",
+    "README.md",
+    "LICENSE"
+  ]
 }

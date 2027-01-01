@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const https = require('https');
 const http = require('http');
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 
 // ANSI Terminal Colors
 const colors = {
@@ -31,6 +31,11 @@ const colors = {
   bgBlue: '\x1b[44m',
   bgRed: '\x1b[41m',
 };
+
+// Respect https://no-color.org and the --no-color flag.
+if (process.env.NO_COLOR || process.argv.includes('--no-color')) {
+  for (const key of Object.keys(colors)) colors[key] = '';
+}
 
 function banner() {
   console.log(`
@@ -338,6 +343,10 @@ function writeFileSafely(targetPath, content, label) {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
+  if (fs.existsSync(targetPath) && !process.argv.includes('--force')) {
+    console.log(`  ${colors.yellow}↷ Skipped${colors.reset} ${label || targetPath} (already exists, use --force to overwrite)`);
+    return;
+  }
   fs.writeFileSync(targetPath, content, 'utf8');
   console.log(`  ${colors.green}✔ Created${colors.reset} ${label || targetPath}`);
 }
@@ -429,19 +438,29 @@ ${colors.bright}Next Steps for Kaizo:${colors.reset}
 // COMMAND: AUDIT (Local Static Security Auditor)
 // ------------------------------------------------------------------------------
 
-function commandAudit() {
-  banner();
-  console.log(`${colors.bright}🔍 Running Kaizo DevSec Local Static Security Audit...${colors.reset}\n`);
+const ENV_IGNORE_PATTERN = /^\s*\/?\.env(\*|\.\*)?\s*$/m;
 
-  const cwd = process.cwd();
+function gradeFor(score) {
+  if (score < 60) return 'F (Failing)';
+  if (score < 75) return 'C (Needs Remediation)';
+  if (score < 90) return 'B (Good)';
+  return 'A+';
+}
+
+/**
+ * Pure audit: inspects `cwd` and returns { score, grade, issues, passes }.
+ * No output, no process.exit, so it can be tested and reused.
+ */
+function runAudit(cwd) {
   let score = 100;
   const issues = [];
   const passes = [];
 
-  // Check 1: Leaked .env in Git
+  // Check 1: .env present but not ignored by git
   if (fs.existsSync(path.join(cwd, '.env'))) {
     const gitignorePath = path.join(cwd, '.gitignore');
-    if (!fs.existsSync(gitignorePath) || !fs.readFileSync(gitignorePath, 'utf8').includes('.env')) {
+    const ignored = fs.existsSync(gitignorePath) && ENV_IGNORE_PATTERN.test(fs.readFileSync(gitignorePath, 'utf8'));
+    if (!ignored) {
       score -= 25;
       issues.push({ severity: 'CRITICAL', cwe: 'CWE-798', msg: '.env file exists but is NOT listed in .gitignore! Secrets risk git leak.' });
     } else {
@@ -449,7 +468,7 @@ function commandAudit() {
     }
   }
 
-  // Check 2: .gitleaks.toml Secret Scanner
+  // Check 2: .gitleaks.toml secret scanner
   if (fs.existsSync(path.join(cwd, '.gitleaks.toml'))) {
     passes.push('.gitleaks.toml secret scanner rules present');
   } else {
@@ -457,7 +476,7 @@ function commandAudit() {
     issues.push({ severity: 'HIGH', cwe: 'CWE-798', msg: 'Missing .gitleaks.toml secret scanning configuration.' });
   }
 
-  // Check 3: Security Headers Config
+  // Check 3: security headers config
   const hasHeaders = fs.existsSync(path.join(cwd, 'src', 'config', 'security-headers.ts')) ||
                      fs.existsSync(path.join(cwd, 'src', 'middleware', 'security-bootstrap.ts')) ||
                      fs.existsSync(path.join(cwd, 'next.config.js')) ||
@@ -470,7 +489,7 @@ function commandAudit() {
     issues.push({ severity: 'MEDIUM', cwe: 'CWE-693', msg: 'No security headers (CSP/HSTS/Nosniff) middleware detected in src/ or next.config.' });
   }
 
-  // Check 4: Dockerfile Non-Root User
+  // Check 4: Dockerfile non-root user
   const dockerfilePath = path.join(cwd, 'Dockerfile');
   if (fs.existsSync(dockerfilePath)) {
     const dockerfileContent = fs.readFileSync(dockerfilePath, 'utf8');
@@ -482,7 +501,7 @@ function commandAudit() {
     }
   }
 
-  // Check 5: CI/CD Security Gate
+  // Check 5: CI/CD security gate
   if (fs.existsSync(path.join(cwd, '.github', 'workflows', 'security-gate.yml')) || fs.existsSync(path.join(cwd, '.github', 'workflows', 'security.yml'))) {
     passes.push('GitHub Actions automated security gate pipeline detected');
   } else {
@@ -490,30 +509,54 @@ function commandAudit() {
     issues.push({ severity: 'LOW', cwe: 'CWE-16', msg: 'Missing automated CI/CD security gate in .github/workflows/.' });
   }
 
-  // Display Passes
-  passes.forEach(p => console.log(`  ${colors.green}✔ PASS:${colors.reset} ${p}`));
+  return { score, grade: gradeFor(score), issues, passes };
+}
 
-  // Display Issues
-  if (issues.length > 0) {
-    console.log(`\n${colors.yellow}${colors.bright}⚠️ Security Findings & Recommendations:${colors.reset}`);
-    issues.forEach(iss => {
-      const color = iss.severity === 'CRITICAL' ? colors.red : iss.severity === 'HIGH' ? colors.magenta : colors.yellow;
-      console.log(`  ${color}[${iss.severity}]${colors.reset} [${iss.cwe}] ${iss.msg}`);
-    });
+function parseAuditArgs(args) {
+  const opts = { json: args.includes('--json'), failUnder: null };
+  const i = args.indexOf('--fail-under');
+  if (i !== -1) {
+    const n = Number(args[i + 1]);
+    if (!Number.isFinite(n) || n < 0 || n > 100) {
+      console.error(`${colors.red}❌ --fail-under needs a number between 0 and 100.${colors.reset}`);
+      process.exit(2);
+    }
+    opts.failUnder = n;
+  }
+  return opts;
+}
+
+function commandAudit(args = []) {
+  const opts = parseAuditArgs(args);
+  const result = runAudit(process.cwd());
+
+  if (opts.json) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    banner();
+    console.log(`${colors.bright}🔍 Running Kaizo DevSec Local Static Security Audit...${colors.reset}\n`);
+
+    result.passes.forEach(p => console.log(`  ${colors.green}✔ PASS:${colors.reset} ${p}`));
+
+    if (result.issues.length > 0) {
+      console.log(`\n${colors.yellow}${colors.bright}⚠️ Security Findings & Recommendations:${colors.reset}`);
+      result.issues.forEach(iss => {
+        const color = iss.severity === 'CRITICAL' ? colors.red : iss.severity === 'HIGH' ? colors.magenta : colors.yellow;
+        console.log(`  ${color}[${iss.severity}]${colors.reset} [${iss.cwe}] ${iss.msg}`);
+      });
+    }
+
+    const gradeColor = result.score < 60 ? colors.red : result.score < 75 ? colors.yellow : result.score < 90 ? colors.blue : colors.green;
+    console.log(`\n----------------------------------------------------------`);
+    console.log(`🛡️  ${colors.bright}K-SEF Security Posture Grade:${colors.reset} ${gradeColor}${colors.bright}${result.grade} (${result.score}/100)${colors.reset}`);
+    console.log(`----------------------------------------------------------\n`);
+    if (result.score < 90) {
+      console.log(`Run ${colors.cyan}npx kaizo-devsec init${colors.reset} to automatically remediate missing controls.\n`);
+    }
   }
 
-  // Score Summary
-  let grade = 'A+';
-  let gradeColor = colors.green;
-  if (score < 60) { grade = 'F (Failing)'; gradeColor = colors.red; }
-  else if (score < 75) { grade = 'C (Needs Remediation)'; gradeColor = colors.yellow; }
-  else if (score < 90) { grade = 'B (Good)'; gradeColor = colors.blue; }
-
-  console.log(`\n----------------------------------------------------------`);
-  console.log(`🛡️  ${colors.bright}K-SEF Security Posture Grade:${colors.reset} ${gradeColor}${colors.bright}${grade} (${score}/100)${colors.reset}`);
-  console.log(`----------------------------------------------------------\n`);
-  if (score < 90) {
-    console.log(`Run ${colors.cyan}npx kaizo-devsec init${colors.reset} to automatically remediate missing controls.\n`);
+  if (opts.failUnder !== null && result.score < opts.failUnder) {
+    process.exitCode = 1;
   }
 }
 
@@ -610,8 +653,12 @@ function showHelp() {
   console.log(`  ${colors.green}init${colors.reset}                 Interactive wizard to scaffold security guardrails into any project`);
   console.log(`  ${colors.green}init -y, --yes${colors.reset}       Quick non-interactive scaffolding with all defaults`);
   console.log(`  ${colors.green}audit${colors.reset}                Run local static security posture audit on current repository`);
+  console.log(`  ${colors.green}audit --json${colors.reset}         Machine-readable audit result`);
+  console.log(`  ${colors.green}audit --fail-under N${colors.reset} Exit 1 when the score is below N (for CI)`);
   console.log(`  ${colors.green}sri <url|file>${colors.reset}       Generate Subresource Integrity (SRI) hash and HTML tag`);
   console.log(`  ${colors.green}rules <target>${colors.reset}       Generate specific rule file (supabase | firebase | docker | vm)`);
+  console.log(`  ${colors.green}--force${colors.reset}              Overwrite files that already exist (init, rules)`);
+  console.log(`  ${colors.green}--no-color${colors.reset}           Disable colored output (also honours NO_COLOR)`);
   console.log(`  ${colors.green}--version, -v${colors.reset}        Print CLI version`);
   console.log(`  ${colors.green}--help, -h${colors.reset}           Show this help message\n`);
   console.log(`${colors.bright}Examples:${colors.reset}`);
@@ -640,7 +687,7 @@ async function main() {
       await commandInit(args);
       break;
     case 'audit':
-      commandAudit();
+      commandAudit(args.slice(1));
       break;
     case 'sri':
       await commandSRI(args[1]);
@@ -655,7 +702,11 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(`\n${colors.red}❌ Error:${colors.reset}`, err.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(`\n${colors.red}❌ Error:${colors.reset}`, err.message);
+    process.exit(1);
+  });
+}
+
+module.exports = { runAudit, gradeFor, VERSION };
