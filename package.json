@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node bin/k-sef.js",
     "audit": "node bin/k-sef.js audit",
-    "test": "node --test test/"
+    "test": "node --test"
   },
   "repository": {
     "type": "git",
