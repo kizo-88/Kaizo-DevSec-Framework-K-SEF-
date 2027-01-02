@@ -1,0 +1,27 @@
+name: K-SEF security audit
+description: Audit a repository's security posture with the K-SEF CLI and optionally fail the job below a score.
+author: kizo-88
+branding:
+  icon: shield
+  color: blue
+inputs:
+  fail-under:
+    description: Fail the job when the score is below this number (0 to 100). 0 never fails.
+    required: false
+    default: '0'
+  working-directory:
+    description: Directory to audit.
+    required: false
+    default: '.'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 20
+    - name: Run K-SEF audit
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        FAIL_UNDER: ${{ inputs.fail-under }}
+      run: node "$GITHUB_ACTION_PATH/bin/k-sef.js" audit --no-color --fail-under "$FAIL_UNDER"

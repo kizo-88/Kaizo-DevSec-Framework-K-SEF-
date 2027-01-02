@@ -24,15 +24,16 @@ function cli(args, cwd) {
 }
 
 const GOOD = {
+  'SECURITY.md': '',
   '.gitleaks.toml': '',
   'next.config.js': '',
   '.github/workflows/security-gate.yml': '',
 };
 
-test('empty project loses points for gitleaks, headers and CI gate', () => {
+test('empty project loses points for gitleaks, headers, CI gate and SECURITY.md', () => {
   const r = runAudit(project());
-  assert.equal(r.score, 60);
-  assert.equal(r.issues.length, 3);
+  assert.equal(r.score, 55);
+  assert.equal(r.issues.length, 4);
   assert.equal(r.passes.length, 0);
 });
 
@@ -70,6 +71,43 @@ test('Dockerfile running as root is flagged, USER node passes', () => {
   assert.equal(safe.score, 100);
 });
 
+test('SECURITY.md in the root or in .github counts', () => {
+  const rest = { ...GOOD };
+  delete rest['SECURITY.md'];
+  assert.equal(runAudit(project(rest)).score, 95);
+  assert.equal(runAudit(project({ ...rest, '.github/SECURITY.md': '' })).score, 100);
+});
+
+test('dependencies without a lockfile are flagged; any common lockfile passes', () => {
+  const pkg = JSON.stringify({ dependencies: { express: '^4.0.0' } });
+  const bad = runAudit(project({ ...GOOD, 'package.json': pkg }));
+  assert.equal(bad.score, 95);
+  assert.ok(bad.issues.some(i => i.msg.includes('no lockfile')));
+  for (const lock of ['package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lockb']) {
+    const ok = runAudit(project({ ...GOOD, 'package.json': pkg, [lock]: '' }));
+    assert.equal(ok.score, 100, lock);
+  }
+});
+
+test('"*" and "latest" dependency versions are flagged, ranges are not', () => {
+  const lock = { 'package-lock.json': '' };
+  const bad = runAudit(project({ ...GOOD, ...lock, 'package.json': JSON.stringify({ dependencies: { a: '*', b: 'latest', c: '^1.2.3' } }) }));
+  assert.equal(bad.score, 95);
+  assert.match(bad.issues[0].msg, /: a, b\./);
+  const ok = runAudit(project({ ...GOOD, ...lock, 'package.json': JSON.stringify({ devDependencies: { c: '^1.2.3', d: '~2.0.0', e: '3.1.4' } }) }));
+  assert.equal(ok.score, 100);
+});
+
+test('a project with no dependencies skips the dependency checks', () => {
+  const r = runAudit(project({ ...GOOD, 'package.json': JSON.stringify({ name: 'x' }) }));
+  assert.equal(r.score, 100);
+});
+
+test('invalid package.json does not crash the audit', () => {
+  const r = runAudit(project({ ...GOOD, 'package.json': '{ nope' }));
+  assert.equal(r.score, 100);
+});
+
 test('gradeFor boundaries', () => {
   assert.equal(gradeFor(100), 'A+');
   assert.equal(gradeFor(90), 'A+');
@@ -90,14 +128,15 @@ test('audit --json prints only valid JSON', () => {
   const res = cli(['audit', '--json'], project());
   assert.equal(res.status, 0);
   const parsed = JSON.parse(res.stdout);
-  assert.equal(parsed.score, 60);
+  assert.equal(parsed.score, 55);
 });
 
 test('audit --fail-under exits 1 below the threshold and 0 at or above it', () => {
   const dir = project();
   assert.equal(cli(['audit', '--fail-under', '90'], dir).status, 1);
-  assert.equal(cli(['audit', '--fail-under', '60'], dir).status, 0);
+  assert.equal(cli(['audit', '--fail-under', '55'], dir).status, 0);
   assert.equal(cli(['audit', '--fail-under', '50'], dir).status, 0);
+  assert.equal(cli(['audit', '--fail-under', '56'], dir).status, 1);
 });
 
 test('audit --fail-under rejects a bad value with exit 2', () => {

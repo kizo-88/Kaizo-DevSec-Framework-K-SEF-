@@ -96,6 +96,36 @@ Once installed globally, simply run `k-sef init` in any terminal!
 
 ---
 
+## 📊 How it scores
+
+`audit` starts at 100 and subtracts points for each missing control. It never sends anything off your machine.
+
+| Check | Points | Severity |
+|---|---|---|
+| `.env` exists but is not ignored by `.gitignore` | -25 | CRITICAL |
+| No `.gitleaks.toml` | -15 | HIGH |
+| No security-headers config (`src/config/security-headers.ts`, `src/middleware/security-bootstrap.ts` or `next.config.*`) | -15 | MEDIUM |
+| Dockerfile runs as root | -10 | MEDIUM |
+| No `.github/workflows/security-gate.yml` or `security.yml` | -10 | LOW |
+| No `SECURITY.md` | -5 | LOW |
+| `package.json` has dependencies but no lockfile | -5 | MEDIUM |
+| A dependency is pinned to `*` or `latest` | -5 | MEDIUM |
+
+Grades: 90 and above is A+, 75 to 89 is B, 60 to 74 is C, below 60 is F.
+
+## 🤖 Use it in GitHub Actions
+
+```yaml
+- uses: actions/checkout@v4
+- uses: kizo-88/Kaizo-DevSec-Framework-K-SEF-@v1
+  with:
+    fail-under: 80   # fail the job below this score (0 never fails)
+```
+
+Or without the action: `npx kaizo-devsec audit --fail-under 80`.
+
+---
+
 ## 📑 Table of Contents
 
 1. [Instant CLI Usage](#-instant-cli-usage-one-command-security)
