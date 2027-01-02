@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const https = require('https');
 const http = require('http');
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 
 // ANSI Terminal Colors
 const colors = {
@@ -507,6 +507,42 @@ function runAudit(cwd) {
   } else {
     score -= 10;
     issues.push({ severity: 'LOW', cwe: 'CWE-16', msg: 'Missing automated CI/CD security gate in .github/workflows/.' });
+  }
+
+  // Check 6: SECURITY.md (how to report a vulnerability)
+  if (fs.existsSync(path.join(cwd, 'SECURITY.md')) || fs.existsSync(path.join(cwd, '.github', 'SECURITY.md'))) {
+    passes.push('SECURITY.md vulnerability reporting policy present');
+  } else {
+    score -= 5;
+    issues.push({ severity: 'LOW', cwe: 'N/A', msg: 'Missing SECURITY.md. Tell people how to report a vulnerability.' });
+  }
+
+  // Checks 7 and 8: dependency hygiene (only when there is a package.json)
+  const pkgPath = path.join(cwd, 'package.json');
+  if (fs.existsSync(pkgPath)) {
+    let pkg = null;
+    try { pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')); } catch (e) { pkg = null; }
+    if (pkg) {
+      const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+      const names = Object.keys(deps);
+      const hasLock = ['package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lockb', 'bun.lock']
+        .some(f => fs.existsSync(path.join(cwd, f)));
+      if (names.length > 0) {
+        if (hasLock) {
+          passes.push('Dependency lockfile present');
+        } else {
+          score -= 5;
+          issues.push({ severity: 'MEDIUM', cwe: 'CWE-829', msg: 'package.json has dependencies but no lockfile. Builds are not reproducible.' });
+        }
+        const loose = names.filter(n => /^(\*|latest|x)?$/i.test(String(deps[n]).trim()));
+        if (loose.length > 0) {
+          score -= 5;
+          issues.push({ severity: 'MEDIUM', cwe: 'CWE-829', msg: `Unpinned dependency version ("*", "latest" or empty): ${loose.slice(0, 5).join(', ')}${loose.length > 5 ? ', ...' : ''}.` });
+        } else {
+          passes.push('No "*" or "latest" dependency versions');
+        }
+      }
+    }
   }
 
   return { score, grade: gradeFor(score), issues, passes };

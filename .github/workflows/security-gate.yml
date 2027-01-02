@@ -42,3 +42,12 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+
+  action-selftest:
+    name: GitHub Action self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          fail-under: '50'

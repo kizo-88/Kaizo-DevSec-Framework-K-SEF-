@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- New audit checks: `SECURITY.md` present (-5), dependency lockfile present when `package.json` has dependencies (-5), and no `"*"` or `"latest"` dependency versions (-5).
+- New reusable GitHub Action: `uses: kizo-88/Kaizo-DevSec-Framework-K-SEF-@v1`. It runs the audit and can fail the job with `fail-under`.
+- README: "How it scores" table and CI examples.
+
 ## 1.2.0
 
 - `audit --json` prints the result as JSON.

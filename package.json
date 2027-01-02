@@ -1,6 +1,6 @@
 {
   "name": "kaizo-devsec",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Kaizo DevSec Framework (K-SEF) - Enterprise Developer Security CLI & Automated Guardrails",
   "main": "bin/k-sef.js",
   "bin": {
